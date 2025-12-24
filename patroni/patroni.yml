@@ -1,0 +1,59 @@
+log:
+  level: INFO
+  type: plain
+  format: "[%(asctime)s] [%(module)s] [%(levelname)s]: %(message)s"
+  dir: /home/opensql/patroni/logs
+
+restapi:
+  listen: 0.0.0.0:8008
+  #connect_address: pg-1:8008
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    slots:
+      barman:
+        type: physical
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        shared_buffers: "2GB"
+        max_connections: 100
+        max_worker_processes: 8
+  initdb:  # Note: It needs to be a list (some options need values, others are switches)
+    - encoding: UTF8
+    - data-checksums
+
+postgresql:
+  listen: 0.0.0.0:5432
+  #connect_address: 127.0.0.1:5432
+  data_dir: /home/opensql/data
+  bin_dir: /usr/pgsql-16/bin
+  authentication:
+    replication:
+      username: patroni_repl
+      password: patroni_repl
+    superuser:
+      username: opensql
+      password: opensql
+    rewind:
+      username: patroni_rewind
+      password: patroni_rewind
+  pg_hba:
+    - local       all             all                                             trust
+    - host        replication     opensql                 172.16.0.0/12           trust
+    - host        replication     patroni_repl            172.16.0.0/12           trust
+    - host        replication     patroni_rewind          127.0.0.1/32            trust
+    - host        all             all                     0.0.0.0/0               scram-sha-256
+  parameters:
+    log_line_prefix: '%m [%r] [%u] [%a]'
+    log_timezone: 'Asia/Seoul'
+    archive_mode: 'false'
+    wal_level: 'replica'
+    shared_preload_libraries: 'pg_cron, opensql_license'
+  callbacks:
+    on_role_change: "curl 'http://barman:8080/renew_config'"

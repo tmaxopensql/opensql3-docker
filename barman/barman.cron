@@ -1,0 +1,1 @@
+* * * * * barman test -x /usr/local/bin/barman && /usr/local/bin/barman -q cron

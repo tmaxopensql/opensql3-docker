@@ -1,0 +1,19 @@
+# Environment variables
+.env
+
+# Generated configuration files (from templates)
+openproxy/openproxy-1.toml
+openproxy/openproxy-2.toml
+barman/barman.conf
+barman/barman.pgpass
+
+# Docker volumes
+*.xml
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

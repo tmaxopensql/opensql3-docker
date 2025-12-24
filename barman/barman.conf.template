@@ -1,0 +1,32 @@
+[${CLUSTER_NAME}]
+cluster = ${CLUSTER_NAME}
+conninfo = host=${PG_NODE1} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+streaming_conninfo = host=${PG_NODE1} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+backup_method = postgres
+ssh_command = ssh ${POSTGRES_SUPERUSER}@${PG_NODE1}
+streaming_archiver = on
+slot_name = barman
+
+[${PG_NODE1}]
+cluster = ${CLUSTER_NAME}
+model = true
+conninfo = host=${PG_NODE1} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+streaming_conninfo = host=${PG_NODE1} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+backup_method = postgres
+ssh_command = ssh ${POSTGRES_SUPERUSER}@${PG_NODE1}
+
+[${PG_NODE2}]
+cluster = ${CLUSTER_NAME}
+model = true
+conninfo = host=${PG_NODE2} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+streaming_conninfo = host=${PG_NODE2} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+backup_method = postgres
+ssh_command = ssh ${POSTGRES_SUPERUSER}@${PG_NODE2}
+
+[${PG_NODE3}]
+cluster = ${CLUSTER_NAME}
+model = true
+conninfo = host=${PG_NODE3} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+streaming_conninfo = host=${PG_NODE3} port=${POSTGRES_PORT} user=${POSTGRES_SUPERUSER} dbname=postgres
+backup_method = postgres
+ssh_command = ssh ${POSTGRES_SUPERUSER}@${PG_NODE3}

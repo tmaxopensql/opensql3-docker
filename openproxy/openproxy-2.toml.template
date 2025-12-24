@@ -1,0 +1,52 @@
+[general]
+port = 6432
+admin_username = "${OPENPROXY_ADMIN_USER}"
+admin_password = "${OPENPROXY_ADMIN_PASSWORD}"
+server_tls = false
+renew_interval = 5000
+reload_toml = false
+worker_threads = 12
+auth_type = "md5"
+
+## Optional
+[general.virtual_router]
+interface = "eth0"
+router_id = 50
+priority = 20
+advert_int = 3
+vip_addresses = ["172.18.0.200/24"]
+
+[pools.postgres]
+pool_mode = "transaction"
+auth_type = "scram-sha-256"
+query_parser_enabled = true
+query_parser_read_write_splitting = true
+
+[pools.postgres.users.0]
+username = "${OPENPROXY_DB_USER}"
+password = "${OPENPROXY_DB_PASSWORD}"
+server_username = "${OPENPROXY_DB_USER}"
+server_password = "${OPENPROXY_DB_PASSWORD}"
+pool_size = 100
+statement_timeout = 0
+
+[pools.postgres.shards.0]
+servers = [
+  [
+    "${PG_NODE1}",
+    ${POSTGRES_PORT},
+    "Auto",
+  ],
+  [
+    "${PG_NODE2}",
+    ${POSTGRES_PORT},
+    "Auto",
+  ],
+  [
+    "${PG_NODE3}",
+    ${POSTGRES_PORT},
+    "Auto",
+  ],
+]
+database = "postgres"
+use_patroni = true

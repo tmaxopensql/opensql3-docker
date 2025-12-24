@@ -1,0 +1,221 @@
+x-etcd-config: &etcd-conf
+  TZ: ${TZ}
+  ETCD_DATA_DIR: "/var/lib/etcd"
+  ETCD_STRICT_RECONFIG_CHECK: "true"
+  ETCD_INITIAL_CLUSTER: "${ETCD_NODE1}=http://${ETCD_NODE1}:${ETCD_PEER_PORT},${ETCD_NODE2}=http://${ETCD_NODE2}:${ETCD_PEER_PORT},${ETCD_NODE3}=http://${ETCD_NODE3}:${ETCD_PEER_PORT}"
+  ETCD_INITIAL_CLUSTER_TOKEN: "${ETCD_CLUSTER_TOKEN}"
+  ETCD_INITIAL_CLUSTER_STATE: "${ETCD_INITIAL_CLUSTER_STATE}"
+  ETCD_LISTEN_PEER_URLS: "http://0.0.0.0:${ETCD_PEER_PORT}"
+
+x-patroni-config: &patroni-conf
+  TZ: ${TZ}
+  OPENSQL_LICENSE_PATH: "/home/opensql/license/license.xml"
+  PATRONI_NAMESPACE: "${PATRONI_NAMESPACE}"
+  PATRONI_SCOPE: "${PATRONI_SCOPE}"
+  PATRONI_ETCD3_PROTOCOL: "http"
+  PATRONI_ETCD3_HOSTS: "'${ETCD_NODE1}:${ETCD_CLIENT_PORT}','${ETCD_NODE2}:${ETCD_CLIENT_PORT}','${ETCD_NODE3}:${ETCD_CLIENT_PORT}'"
+  PATRONI_RESTAPI_LISTEN: "0.0.0.0:${PATRONI_API_PORT}"
+
+x-etcd-health-check: &etcd-health-check
+  test: ["CMD-SHELL", "wget --spider http://127.0.0.1:${ETCD_CLIENT_PORT}/version || exit 1"]
+  interval: 3s
+  timeout: 2s
+  retries: 10
+  start_period: 5s
+
+x-patroni-health-check: &patroni-health-check
+  test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/${POSTGRES_PORT} || exit 1"]
+  interval: 3s
+  timeout: 2s
+  retries: 10
+  start_period: 5s
+
+services:
+  etcd1:
+    image: ${ETCD_IMAGE}
+    hostname: ${ETCD_NODE1}
+    container_name: ${ETCD_NODE1}
+    environment:
+      <<: *etcd-conf
+      ETCD_NAME: "${ETCD_NODE1}"
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: "http://${ETCD_NODE1}:${ETCD_PEER_PORT}"
+      ETCD_ADVERTISE_CLIENT_URLS: "http://${ETCD_NODE1}:${ETCD_CLIENT_PORT}"
+    healthcheck:
+      <<: *etcd-health-check
+    volumes:
+      - etcd_1:/var/lib/etcd
+  etcd2:
+    image: ${ETCD_IMAGE}
+    hostname: ${ETCD_NODE2}
+    container_name: ${ETCD_NODE2}
+    environment:
+      <<: *etcd-conf
+      ETCD_NAME: "${ETCD_NODE2}"
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: "http://${ETCD_NODE2}:${ETCD_PEER_PORT}"
+      ETCD_ADVERTISE_CLIENT_URLS: "http://${ETCD_NODE2}:${ETCD_CLIENT_PORT}"
+    healthcheck:
+      <<: *etcd-health-check
+    volumes:
+      - etcd_2:/var/lib/etcd
+  etcd3:
+    image: ${ETCD_IMAGE}
+    hostname: ${ETCD_NODE3}
+    container_name: ${ETCD_NODE3}
+    environment:
+      <<: *etcd-conf
+      ETCD_NAME: "${ETCD_NODE3}"
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: "http://${ETCD_NODE3}:${ETCD_PEER_PORT}"
+      ETCD_ADVERTISE_CLIENT_URLS: "http://${ETCD_NODE3}:${ETCD_CLIENT_PORT}"
+    healthcheck:
+      <<: *etcd-health-check
+    volumes:
+      - etcd_3:/var/lib/etcd
+
+  pg-1:
+    image: ${POSTGRESQL_IMAGE}
+    hostname: ${PG_NODE1}
+    container_name: ${PG_NODE1}
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+    environment:
+      <<: *patroni-conf
+      PATRONI_NAME: "${PG_NODE1}"
+      PATRONI_RESTAPI_CONNECT_ADDRESS: "${PG_NODE1}:${PATRONI_API_PORT}"
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: "${PG_NODE1}:${POSTGRES_PORT}"
+    healthcheck:
+      <<: *patroni-health-check
+    command: [ "patroni", "/home/opensql/patroni/patroni.yml" ]
+    volumes:
+      - ./patroni/patroni.yml:/home/opensql/patroni/patroni.yml
+      - ./license1.xml:/home/opensql/license/license.xml
+      - pg_data_1:/home/opensql/data
+  pg-2:
+    image: ${POSTGRESQL_IMAGE}
+    hostname: ${PG_NODE2}
+    container_name: ${PG_NODE2}
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+    environment:
+      <<: *patroni-conf
+      PATRONI_NAME: "${PG_NODE2}"
+      PATRONI_RESTAPI_CONNECT_ADDRESS: "${PG_NODE2}:${PATRONI_API_PORT}"
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: "${PG_NODE2}:${POSTGRES_PORT}"
+    healthcheck:
+      <<: *patroni-health-check
+    command: [ "patroni", "/home/opensql/patroni/patroni.yml" ]
+    volumes:
+      - ./patroni/patroni.yml:/home/opensql/patroni/patroni.yml
+      - ./license2.xml:/home/opensql/license/license.xml
+      - pg_data_2:/home/opensql/data
+  pg-3:
+    image: ${POSTGRESQL_IMAGE}
+    hostname: ${PG_NODE3}
+    container_name: ${PG_NODE3}
+    depends_on:
+      etcd1:
+        condition: service_healthy
+      etcd2:
+        condition: service_healthy
+      etcd3:
+        condition: service_healthy
+    environment:
+      <<: *patroni-conf
+      PATRONI_NAME: "${PG_NODE3}"
+      PATRONI_RESTAPI_CONNECT_ADDRESS: "${PG_NODE3}:${PATRONI_API_PORT}"
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: "${PG_NODE3}:${POSTGRES_PORT}"
+    healthcheck:
+      <<: *patroni-health-check
+    command: [ "patroni", "/home/opensql/patroni/patroni.yml" ]
+    volumes:
+      - ./patroni/patroni.yml:/home/opensql/patroni/patroni.yml
+      - ./license3.xml:/home/opensql/license/license.xml
+      - pg_data_3:/home/opensql/data
+
+  openproxy-1:
+    image: ${OPENPROXY_IMAGE}
+    hostname: ${OPENPROXY_NODE1}
+    container_name: ${OPENPROXY_NODE1}
+    depends_on:
+      pg-1:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+    ports:
+      - ${OPENPROXY_PORT_1}:6432
+    cap_add:
+      - CAP_NET_ADMIN
+      - CAP_NET_RAW
+    volumes:
+      - ./openproxy/openproxy-1.toml:/etc/openproxy/openproxy.toml
+  openproxy-2:
+    image: ${OPENPROXY_IMAGE}
+    hostname: ${OPENPROXY_NODE2}
+    container_name: ${OPENPROXY_NODE2}
+    depends_on:
+      pg-1:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+    ports:
+      - ${OPENPROXY_PORT_2}:6432
+    cap_add:
+      - CAP_NET_ADMIN
+      - CAP_NET_RAW
+    volumes:
+      - ./openproxy/openproxy-2.toml:/etc/openproxy/openproxy.toml
+
+  barman:
+    image: ${BARMAN_IMAGE}
+    hostname: ${BARMAN_NODE}
+    container_name: ${BARMAN_NODE}
+    init: true                    ## To prevent orphaned cron processes from dangling in table
+    environment:
+      TZ: ${TZ}
+    depends_on:
+      pg-1:
+        condition: service_healthy
+      pg-2:
+        condition: service_healthy
+      pg-3:
+        condition: service_healthy
+    volumes:
+      - ./barman/barman.conf:/etc/barman/pg-barman.conf
+      - ./barman/barman.pgpass:/home/barman/.pgpass
+      - ./barman/barman.cron:/etc/cron.d/barman
+      - pg_barman:/home/barman/opensql
+    command: >
+      sh -c "service cron start && barman-wal-archive -U barman opensql"
+
+networks:
+  default:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${SUBNET}
+          gateway: ${GATEWAY}
+
+volumes:
+  etcd_1:
+    driver: local
+  etcd_2:
+    driver: local
+  etcd_3:
+    driver: local
+  pg_data_1:
+    driver: local
+  pg_data_2:
+    driver: local
+  pg_data_3:
+    driver: local
+  pg_barman:
+    driver: local
